@@ -43,6 +43,12 @@ const props = defineProps({
     type: Array,
     required: true,
   },
+
+  // 更新・削除処理の実行状態。
+  isSubmitting: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(["close", "update", "delete"]);
@@ -231,6 +237,10 @@ const validate = () => {
 
 // 編集モーダルを閉じる。
 const closeModal = () => {
+  // 更新・削除処理中はモーダルを閉じない。
+  if (props.isSubmitting) {
+    return;
+  }
   confirmationType.value = null;
   emit("close");
 };
@@ -300,6 +310,7 @@ const deleteFixedExpense = () => {
                 type="button"
                 class="btn-close"
                 aria-label="閉じる"
+                :disabled="isSubmitting"
                 @click="closeModal"
               ></button>
             </div>
@@ -543,6 +554,7 @@ const deleteFixedExpense = () => {
               <button
                 type="button"
                 class="btn btn-outline-danger"
+                :disabled="isSubmitting"
                 @click="openDeleteConfirmation"
               >
                 削除
@@ -552,6 +564,7 @@ const deleteFixedExpense = () => {
                 <button
                   type="button"
                   class="btn btn-outline-secondary"
+                  :disabled="isSubmitting"
                   @click="closeModal"
                 >
                   キャンセル
@@ -560,6 +573,7 @@ const deleteFixedExpense = () => {
                 <button
                   type="button"
                   class="btn btn-primary"
+                  :disabled="isSubmitting"
                   @click="updateFixedExpense"
                 >
                   更新

@@ -14,22 +14,24 @@ const props = defineProps({
     type: Boolean,
     required: true,
   },
-
   paymentMethod: {
     type: Object,
     default: null,
   },
-
   paymentTypeList: {
     type: Array,
     required: true,
   },
-
   // 編集時に指定できる最大表示順。
   // 支払元が3件なら最大3。
   maxDisplayOrder: {
     type: Number,
     required: true,
+  },
+  // 更新・削除処理の実行状態。
+  isSubmitting: {
+    type: Boolean,
+    default: false,
   },
 });
 
@@ -146,6 +148,10 @@ const validate = () => {
 
 // モーダルを閉じる
 const closeModal = () => {
+  // 更新・削除処理中はモーダルを閉じない。
+  if (props.isSubmitting) {
+    return;
+  }
   confirmationType.value = null;
   deleteErrorMessage.value = "";
   emit("close");
@@ -221,6 +227,7 @@ const deletePaymentMethod = () => {
                 type="button"
                 class="btn-close"
                 aria-label="閉じる"
+                :disabled="isSubmitting"
                 @click="closeModal"
               ></button>
             </div>
@@ -313,6 +320,7 @@ const deletePaymentMethod = () => {
               <button
                 type="button"
                 class="btn btn-outline-danger"
+                :disabled="isSubmitting"
                 @click="openDeleteConfirmation"
               >
                 削除
@@ -328,6 +336,7 @@ const deletePaymentMethod = () => {
                 <button
                   type="button"
                   class="btn btn-outline-secondary"
+                  :disabled="isSubmitting"
                   @click="closeModal"
                 >
                   キャンセル
@@ -336,6 +345,7 @@ const deletePaymentMethod = () => {
                 <button
                   type="button"
                   class="btn btn-primary"
+                  :disabled="isSubmitting"
                   @click="updatePaymentMethod"
                 >
                   更新

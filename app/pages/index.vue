@@ -10,6 +10,7 @@ import {
   fetchFixedExpenses,
   generateFixedExpenses,
 } from "../api/fixedExpenseApi";
+import { useSubmitGuard } from "~/composables/useSubmitGuard";
 
 // ========================
 // ① 状態
@@ -20,22 +21,18 @@ const expenseRefreshKey = useState("expenseRefreshKey", () => 0);
 // 初期表示時は現在日付取得APIから取得した年・月を設定する。
 const year = ref(null);
 const month = ref(null);
-
 // 月間集計APIから取得した固定費合計・変動費合計・総支出を保持する。
 const fixedExpenseTotal = ref(0);
 const variableExpenseTotal = ref(0);
 const totalExpense = ref(0);
-
 // カテゴリ別集計APIから取得したデータを保持する。
 const categorySummaryList = ref([]);
 // 支払元別集計APIから取得したデータを保持する。
 const paymentSummaryList = ref([]);
-
 // 固定費一覧APIから取得したデータを保持する。
 const fixedExpenseList = ref([]);
 // 支出一覧APIから取得したデータを保持する。
 const variableExpenseList = ref([]);
-
 // 固定費一覧の開閉状態。
 const isFixedExpenseOpen = ref(false);
 // 変動費一覧の開閉状態。
@@ -43,14 +40,16 @@ const isVariableExpenseOpen = ref(false);
 // カテゴリ別集計・支払元別集計コンポーネントを参照する。
 const categorySummaryTableRef = ref(null);
 const paymentSummaryTableRef = ref(null);
-
 // 支出登録・編集モーダルの開閉状態。
 const isExpenseModalOpen = ref(false);
-
 // 編集中の変動費。
 // 新規登録時は null。
 const editingVariableExpense = ref(null);
-
+// 変動費更新・削除の二重送信防止。
+const { isSubmitting: isEditSubmitting, execute: executeEdit } =
+  useSubmitGuard();
+// 変動費更新・削除エラーメッセージ。
+const editErrorMessage = ref("");
 // ========================
 // ② computed
 // ========================
@@ -152,32 +151,57 @@ const updateVariableExpense = async (updatedExpense) => {
   if (!editingVariableExpense.value) {
     return;
   }
+  await executeEdit(async () => {
+    // エラーメッセージを初期化する。
+    editErrorMessage.value = "";
+    try {
+      // 変動費更新APIを呼び出す。
+      await updateExpense(editingVariableExpense.value.id, updatedExpense);
+      // 編集モーダルを閉じる。
+      closeExpenseModal();
+      // ホーム画面の一覧・集計を再取得する。
+      await Promise.all([
+        fetchVariableExpenses(),
+        fetchMonthlySummaryData(),
+        fetchCategorySummaryData(),
+        fetchPaymentSummaryData(),
+      ]);
+    } catch (error) {
+      console.error("変動費の更新に失敗しました。", error);
 
-  try {
-    // 変動費更新APIを呼び出す。
-    await updateExpense(editingVariableExpense.value.id, updatedExpense);
-
-    // 編集モーダルを閉じる。
-    closeExpenseModal();
-
-    // ホーム画面の一覧・集計を再取得する。
-    await Promise.all([
-      fetchVariableExpenses(),
-      fetchMonthlySummaryData(),
-      fetchCategorySummaryData(),
-      fetchPaymentSummaryData(),
-    ]);
-  } catch (error) {
-    console.error(
-      "変動費の更新に失敗しました。もう一度お試しください。",
-      error,
-    );
-  }
+      editErrorMessage.value =
+        "変動費の更新に失敗しました。もう一度お試しください。";
+    }
+  });
 };
 // 変動費を削除する。
-// DELETE APIとの連携は後で実装する。
-const deleteVariableExpense = (expense) => {
-  console.log("削除対象の変動費:", expense);
+const deleteVariableExpense = async (expense) => {
+  // 削除対象が存在しない場合は処理しない。
+  if (!expense || !editingVariableExpense.value) {
+    return;
+  }
+  await executeEdit(async () => {
+    // エラーメッセージを初期化する。
+    editErrorMessage.value = "";
+    try {
+      // 変動費削除APIを呼び出す。
+      await deleteExpense(expense.id);
+      // 削除成功後に編集モーダルを閉じる。
+      closeExpenseModal();
+      // ホーム画面の一覧・集計を再取得する。
+      await Promise.all([
+        fetchVariableExpenses(),
+        fetchMonthlySummaryData(),
+        fetchCategorySummaryData(),
+        fetchPaymentSummaryData(),
+      ]);
+    } catch (error) {
+      console.error("変動費の削除に失敗しました。", error);
+
+      editErrorMessage.value =
+        "変動費の削除に失敗しました。もう一度お試しください。";
+    }
+  });
 };
 // ========================
 // ④ 画面操作
@@ -223,10 +247,15 @@ const toggleVariableExpenseList = () => {
 
 // 変動費編集モーダルを開く。
 const openVariableExpenseEditModal = (expense) => {
+  // 更新・削除処理中は編集モーダルを開かない。
+  if (isEditSubmitting.value) {
+    return;
+  }
+  // エラーメッセージを初期化する。
+  editErrorMessage.value = "";
   editingVariableExpense.value = {
     ...expense,
   };
-
   isExpenseModalOpen.value = true;
 };
 
@@ -331,6 +360,8 @@ onMounted(async () => {
   <HomeExpenseEntryModal
     :is-open="isExpenseModalOpen"
     :expense="editingVariableExpense"
+    :api-error-message="editErrorMessage"
+    :is-submitting="isEditSubmitting"
     @close="closeExpenseModal"
     @update="updateVariableExpense"
     @delete="deleteVariableExpense"

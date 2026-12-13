@@ -21,6 +21,16 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  // 登録・更新・削除処理の実行状態。
+  isSubmitting: {
+    type: Boolean,
+    default: false,
+  },
+  // 登録・更新・削除APIのエラーメッセージ。
+  apiErrorMessage: {
+    type: String,
+    default: "",
+  },
 });
 
 const emit = defineEmits(["close", "register", "update", "delete"]);
@@ -122,28 +132,33 @@ const fetchPaymentMethodList = async () => {
 
 // モーダルを閉じる。
 const closeModal = () => {
+  // 登録・更新・削除処理中はモーダルを閉じない。
+  if (props.isSubmitting) {
+    return;
+  }
   // 次回モーダルを開いたときに登録完了メッセージが残らないようにする。
   isRegisterSuccess.value = false;
-
   // 削除確認モーダルの表示状態を初期化する。
   confirmationType.value = null;
-
   emit("close");
 };
 
 // 登録・修正ボタン押下時。
 const handleRegister = () => {
+  // 登録・更新処理中は処理しない。
+  if (props.isSubmitting) {
+    return;
+  }
+  // 前回の登録完了メッセージを初期化する。
+  isRegisterSuccess.value = false;
   // 入力チェックを実行する。
   const isValid = variableExpenseFormRef.value?.validate();
-
   // 入力エラーがある場合は終了。
   if (!isValid) {
     return;
   }
-
   // フォームの入力値を取得する。
   const formData = variableExpenseFormRef.value.getFormData();
-
   // 編集の場合。
   if (isEditMode.value) {
     // 親コンポーネントへ更新内容を通知する。
@@ -151,7 +166,6 @@ const handleRegister = () => {
       ...props.expense,
       ...formData,
     });
-
     // 更新成功後に親コンポーネント側でモーダルを閉じる。
     return;
   }
@@ -233,12 +247,22 @@ defineExpose({
               <button
                 type="button"
                 class="btn-close"
+                :disabled="isSubmitting"
                 @click="closeModal"
               ></button>
             </div>
 
             <!-- 本文 -->
             <div class="modal-body">
+              <!-- 登録・更新・削除APIのエラー -->
+              <div
+                v-if="apiErrorMessage"
+                class="alert alert-danger"
+                role="alert"
+              >
+                {{ apiErrorMessage }}
+              </div>
+
               <!-- カテゴリ一覧取得エラー -->
               <div
                 v-if="categoryLoadError"
@@ -285,15 +309,24 @@ defineExpose({
                 v-if="isEditMode"
                 type="button"
                 class="btn btn-outline-danger me-auto"
+                :disabled="isSubmitting"
                 @click="handleDelete"
               >
                 削除
               </button>
-              <button class="btn btn-outline-secondary" @click="closeModal">
+              <button
+                class="btn btn-outline-secondary"
+                :disabled="isSubmitting"
+                @click="closeModal"
+              >
                 キャンセル
               </button>
 
-              <button class="btn btn-primary" @click="handleRegister">
+              <button
+                class="btn btn-primary"
+                :disabled="isSubmitting"
+                @click="handleRegister"
+              >
                 {{ isEditMode ? "修正" : "登録" }}
               </button>
             </div>
@@ -351,7 +384,12 @@ defineExpose({
               キャンセル
             </button>
 
-            <button type="button" class="btn btn-danger" @click="confirmDelete">
+            <button
+              type="button"
+              class="btn btn-danger"
+              :disabled="isSubmitting"
+              @click="confirmDelete"
+            >
               削除する
             </button>
           </div>

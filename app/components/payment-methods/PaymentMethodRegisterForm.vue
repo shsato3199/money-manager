@@ -8,20 +8,22 @@ const props = defineProps({
     type: String,
     required: true,
   },
-
   paymentType: {
     type: String,
     required: true,
   },
-
   errors: {
     type: Object,
     required: true,
   },
-
   paymentTypeList: {
     type: Array,
     required: true,
+  },
+  // 登録処理の実行状態。
+  isSubmitting: {
+    type: Boolean,
+    default: false,
   },
 });
 
@@ -97,7 +99,12 @@ const emit = defineEmits([
       </div>
 
       <div class="d-flex justify-content-end mt-4">
-        <button type="button" class="btn btn-primary" @click="emit('register')">
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="isSubmitting"
+          @click="emit('register')"
+        >
           登録
         </button>
       </div>

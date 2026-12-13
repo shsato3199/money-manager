@@ -14,15 +14,18 @@ const props = defineProps({
     type: Boolean,
     required: true,
   },
-
   category: {
     type: Object,
     default: null,
   },
-
   maxDisplayOrder: {
     type: Number,
     required: true,
+  },
+  // 更新・削除処理の実行状態。
+  isSubmitting: {
+    type: Boolean,
+    default: false,
   },
 });
 
@@ -120,6 +123,10 @@ const validate = () => {
 
 // 編集モーダルを閉じる
 const closeModal = () => {
+  // 更新・削除処理中はモーダルを閉じない。
+  if (props.isSubmitting) {
+    return;
+  }
   confirmationType.value = null;
   deleteErrorMessage.value = "";
   emit("close");
@@ -188,6 +195,7 @@ const deleteCategory = () => {
                 type="button"
                 class="btn-close"
                 aria-label="閉じる"
+                :disabled="isSubmitting"
                 @click="closeModal"
               ></button>
             </div>
@@ -247,6 +255,7 @@ const deleteCategory = () => {
               <button
                 type="button"
                 class="btn btn-outline-danger"
+                :disabled="isSubmitting"
                 @click="openDeleteConfirmation"
               >
                 削除
@@ -258,6 +267,7 @@ const deleteCategory = () => {
                 <button
                   type="button"
                   class="btn btn-outline-secondary"
+                  :disabled="isSubmitting"
                   @click="closeModal"
                 >
                   キャンセル
@@ -266,6 +276,7 @@ const deleteCategory = () => {
                 <button
                   type="button"
                   class="btn btn-primary"
+                  :disabled="isSubmitting"
                   @click="updateCategory"
                 >
                   更新

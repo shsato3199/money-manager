@@ -3,7 +3,16 @@
 // ① import
 // ========================
 import { REQUIRED_MESSAGE, isRequired } from "~/utils/validation";
-
+// ========================
+// props
+// ========================
+defineProps({
+  // 登録処理の実行状態。
+  isSubmitting: {
+    type: Boolean,
+    default: false,
+  },
+});
 // ========================
 // ② 状態
 // ========================
@@ -103,7 +112,12 @@ defineExpose({
       </div>
 
       <div class="d-flex justify-content-end mt-4">
-        <button type="button" class="btn btn-primary" @click="registerCategory">
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="isSubmitting"
+          @click="registerCategory"
+        >
           登録
         </button>
       </div>

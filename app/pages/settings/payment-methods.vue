@@ -6,39 +6,33 @@ import {
   updatePaymentMethod as updatePaymentMethodApi,
   deletePaymentMethod as deletePaymentMethodApi,
 } from "~/api/paymentMethodApi";
+import { useSubmitGuard } from "~/composables/useSubmitGuard";
 // ========================
 // ① 状態
 // ========================
-
 // 支払元一覧。
 const paymentMethodList = ref([]);
 // 支払元一覧テーブルの参照。
 const paymentMethodSettingTableRef = ref(null);
-
 // 登録エラーメッセージ。
 const registerErrorMessage = ref("");
 // 登録成功メッセージ。
 const registerSuccessMessage = ref("");
-
 // 一覧取得エラーメッセージ。
 const listErrorMessage = ref("");
 // 編集・削除結果のメッセージ。
 const editErrorMessage = ref("");
 const editSuccessMessage = ref("");
-
 // 新規登録フォーム
 const paymentMethodName = ref("");
 const paymentType = ref("");
-
 const errors = ref({
   paymentMethodName: "",
   paymentType: "",
 });
-
 // 編集モーダル
 const isEditModalOpen = ref(false);
 const editingPaymentMethod = ref(null);
-
 // 支払種別
 const paymentTypeList = [
   { value: "CASH", label: "現金" },
@@ -49,7 +43,12 @@ const paymentTypeList = [
   },
   { value: "OTHER", label: "その他" },
 ];
-
+// 支払元登録の二重送信防止。
+const { isSubmitting: isRegisterSubmitting, execute: executeRegister } =
+  useSubmitGuard();
+// 支払元更新・削除の二重送信防止。
+const { isSubmitting: isEditSubmitting, execute: executeEdit } =
+  useSubmitGuard();
 // ========================
 // ② watch
 // ========================
@@ -92,47 +91,41 @@ const registerPaymentMethod = async () => {
     return;
   }
 
-  // 登録結果のメッセージを初期化する。
-  registerErrorMessage.value = "";
-  registerSuccessMessage.value = "";
-
-  try {
-    // 支払元登録API。
-    await createPaymentMethod({
-      name: paymentMethodName.value.trim(),
-      paymentType: paymentType.value,
-    });
-  } catch (error) {
-    console.error("支払元登録に失敗しました。", error);
-
-    // 支払元名が重複している場合。
-    if (error.response?.status === 409) {
-      registerErrorMessage.value = "同じ名前の支払元が既に登録されています。";
-    } else {
-      registerErrorMessage.value = "支払元の登録に失敗しました。";
+  await executeRegister(async () => {
+    // 登録結果のメッセージを初期化する。
+    registerErrorMessage.value = "";
+    registerSuccessMessage.value = "";
+    try {
+      // 支払元登録API。
+      await createPaymentMethod({
+        name: paymentMethodName.value.trim(),
+        paymentType: paymentType.value,
+      });
+    } catch (error) {
+      console.error("支払元登録に失敗しました。", error);
+      // 支払元名が重複している場合。
+      if (error.response?.status === 409) {
+        registerErrorMessage.value = "同じ名前の支払元が既に登録されています。";
+      } else {
+        registerErrorMessage.value = "支払元の登録に失敗しました。";
+      }
+      // 登録失敗時は以降の処理を実行しない。
+      return;
     }
-
-    // 登録失敗時は以降の処理を実行しない。
-    return;
-  }
-
-  // 入力欄を初期化する。
-  paymentMethodName.value = "";
-  paymentType.value = "";
-
-  // 登録成功メッセージを表示する。
-  registerSuccessMessage.value = "登録しました";
-
-  // 登録成功後は支払元一覧を閉じる。
-  paymentMethodSettingTableRef.value?.closeAccordion();
-
-  // 支払元一覧を再取得する。
-  await fetchPaymentMethodList();
-  // 登録成功後は画面の一番上へスクロールする。
-
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth",
+    // 入力欄を初期化する。
+    paymentMethodName.value = "";
+    paymentType.value = "";
+    // 登録成功メッセージを表示する。
+    registerSuccessMessage.value = "登録しました";
+    // 登録成功後は支払元一覧を閉じる。
+    paymentMethodSettingTableRef.value?.closeAccordion();
+    // 支払元一覧を再取得する。
+    await fetchPaymentMethodList();
+    // 登録成功後は画面の一番上へスクロールする。
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
   });
 };
 
@@ -169,6 +162,10 @@ const sortPaymentMethodList = () => {
 
 // 編集モーダルを開く
 const openEditModal = (paymentMethod) => {
+  // 更新・削除処理中は編集モーダルを開かない。
+  if (isEditSubmitting.value) {
+    return;
+  }
   editingPaymentMethod.value = {
     ...paymentMethod,
   };
@@ -180,69 +177,61 @@ const closeEditModal = () => {
   isEditModalOpen.value = false;
   editingPaymentMethod.value = null;
 };
-
 // 支払元更新。
 const updatePaymentMethod = async (updatedPaymentMethod) => {
-  // メッセージを初期化する。
-  editErrorMessage.value = "";
-  editSuccessMessage.value = "";
-
-  try {
-    // 支払元更新API。
-    await updatePaymentMethodApi(updatedPaymentMethod.id, {
-      name: updatedPaymentMethod.name,
-      paymentType: updatedPaymentMethod.paymentType,
-      displayOrder: updatedPaymentMethod.displayOrder,
-    });
-
-    // 更新成功後に編集モーダルを閉じる。
-    closeEditModal();
-
-    // 更新成功メッセージを表示する。
-    editSuccessMessage.value = "更新しました";
-
-    // 支払元一覧を再取得する。
-    await fetchPaymentMethodList();
-  } catch (error) {
-    console.error("支払元の更新に失敗しました。", error);
-
-    // 支払元名が重複している場合。
-    if (error.response?.status === 409) {
-      editErrorMessage.value = "同じ名前の支払元が既に登録されています。";
-    } else {
-      editErrorMessage.value = "支払元の更新に失敗しました。";
+  await executeEdit(async () => {
+    // メッセージを初期化する。
+    editErrorMessage.value = "";
+    editSuccessMessage.value = "";
+    try {
+      // 支払元更新API。
+      await updatePaymentMethodApi(updatedPaymentMethod.id, {
+        name: updatedPaymentMethod.name,
+        paymentType: updatedPaymentMethod.paymentType,
+        displayOrder: updatedPaymentMethod.displayOrder,
+      });
+      // 更新成功後に編集モーダルを閉じる。
+      closeEditModal();
+      // 更新成功メッセージを表示する。
+      editSuccessMessage.value = "更新しました";
+      // 支払元一覧を再取得する。
+      await fetchPaymentMethodList();
+    } catch (error) {
+      console.error("支払元の更新に失敗しました。", error);
+      // 支払元名が重複している場合。
+      if (error.response?.status === 409) {
+        editErrorMessage.value = "同じ名前の支払元が既に登録されています。";
+      } else {
+        editErrorMessage.value = "支払元の更新に失敗しました。";
+      }
     }
-  }
+  });
 };
 // 支払元論理削除。
 const deletePaymentMethod = async (paymentMethodId) => {
-  // メッセージを初期化する。
-  editErrorMessage.value = "";
-  editSuccessMessage.value = "";
-
-  // 支払元は最低1件残す。
-  if (paymentMethodList.value.length <= 1) {
-    editErrorMessage.value = "支払元をすべて削除することはできません。";
-    return;
-  }
-
-  try {
-    // 支払元削除API。
-    await deletePaymentMethodApi(paymentMethodId);
-
-    // 削除成功後に編集モーダルを閉じる。
-    closeEditModal();
-
-    // 削除成功メッセージを表示する。
-    editSuccessMessage.value = "削除しました";
-
-    // 支払元一覧を再取得する。
-    await fetchPaymentMethodList();
-  } catch (error) {
-    console.error("支払元の削除に失敗しました。", error);
-
-    editErrorMessage.value = "支払元の削除に失敗しました。";
-  }
+  await executeEdit(async () => {
+    // メッセージを初期化する。
+    editErrorMessage.value = "";
+    editSuccessMessage.value = "";
+    // 支払元は最低1件残す。
+    if (paymentMethodList.value.length <= 1) {
+      editErrorMessage.value = "支払元をすべて削除することはできません。";
+      return;
+    }
+    try {
+      // 支払元削除API。
+      await deletePaymentMethodApi(paymentMethodId);
+      // 削除成功後に編集モーダルを閉じる。
+      closeEditModal();
+      // 削除成功メッセージを表示する。
+      editSuccessMessage.value = "削除しました";
+      // 支払元一覧を再取得する。
+      await fetchPaymentMethodList();
+    } catch (error) {
+      console.error("支払元の削除に失敗しました。", error);
+      editErrorMessage.value = "支払元の削除に失敗しました。";
+    }
+  });
 };
 // ========================
 // ⑤ ライフサイクル
@@ -299,6 +288,7 @@ onMounted(async () => {
       v-model:payment-type="paymentType"
       :errors="errors"
       :payment-type-list="paymentTypeList"
+      :is-submitting="isRegisterSubmitting"
       @register="registerPaymentMethod"
     />
   </main>
@@ -309,6 +299,7 @@ onMounted(async () => {
     :payment-method="editingPaymentMethod"
     :payment-type-list="paymentTypeList"
     :max-display-order="paymentMethodList.length"
+    :is-submitting="isEditSubmitting"
     @close="closeEditModal"
     @update="updatePaymentMethod"
     @delete="deletePaymentMethod"

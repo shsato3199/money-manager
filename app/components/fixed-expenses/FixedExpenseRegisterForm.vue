@@ -26,6 +26,12 @@ const props = defineProps({
     type: Array,
     required: true,
   },
+
+  // 登録処理の実行状態。
+  isSubmitting: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(["register"]);
@@ -444,6 +450,7 @@ defineExpose({ resetForm });
         <button
           type="button"
           class="btn btn-primary"
+          :disabled="isSubmitting"
           @click="registerFixedExpense"
         >
           登録

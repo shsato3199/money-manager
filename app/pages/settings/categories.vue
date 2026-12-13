@@ -8,6 +8,7 @@ import {
   updateCategory as updateCategoryApi,
   deleteCategory as deleteCategoryApi,
 } from "~/api/categoryApi";
+import { useSubmitGuard } from "~/composables/useSubmitGuard";
 
 // ========================
 // ② 状態
@@ -30,7 +31,12 @@ const categoryRegisterFormRef = ref(null);
 // 編集モーダル
 const isEditModalOpen = ref(false);
 const editingCategory = ref(null);
-
+// カテゴリ登録の二重送信防止。
+const { isSubmitting: isRegisterSubmitting, execute: executeRegister } =
+  useSubmitGuard();
+// カテゴリ更新・削除の二重送信防止。
+const { isSubmitting: isEditSubmitting, execute: executeEdit } =
+  useSubmitGuard();
 // ========================
 // ③ 関数
 // ========================
@@ -58,45 +64,51 @@ const fetchCategoryList = async () => {
 
 // カテゴリ登録
 const registerCategory = async (newCategory) => {
-  // 登録結果のメッセージを初期化する。
-  registerErrorMessage.value = "";
-  registerSuccessMessage.value = "";
+  await executeRegister(async () => {
+    // 登録結果のメッセージを初期化する。
+    registerErrorMessage.value = "";
+    registerSuccessMessage.value = "";
 
-  // ========================
-  // カテゴリ登録
-  // ========================
-  try {
-    // カテゴリ登録API
-    await createCategory(newCategory);
-  } catch (error) {
-    console.error("カテゴリ登録に失敗しました。", error);
-    // カテゴリ名が重複している場合。
-    if (error.response?.status === 409) {
-      registerErrorMessage.value = "同じ名前のカテゴリが既に登録されています。";
-    } else {
-      registerErrorMessage.value = "カテゴリの登録に失敗しました。";
+    // ========================
+    // カテゴリ登録
+    // ========================
+    try {
+      // カテゴリ登録API
+      await createCategory(newCategory);
+    } catch (error) {
+      console.error("カテゴリ登録に失敗しました。", error);
+      // カテゴリ名が重複している場合。
+      if (error.response?.status === 409) {
+        registerErrorMessage.value =
+          "同じ名前のカテゴリが既に登録されています。";
+      } else {
+        registerErrorMessage.value = "カテゴリの登録に失敗しました。";
+      }
+      // 登録に失敗した場合は、以降の処理を実行しない。
+      return;
     }
-    // 登録に失敗した場合は、以降の処理を実行しない。
-    return;
-  }
-  // ========================
-  // 登録成功後の処理
-  // ========================
-  // 登録成功後にフォームを初期化する。
-  categoryRegisterFormRef.value?.handleRegisterSuccess();
-  // 登録成功メッセージを表示する。
-  registerSuccessMessage.value = "登録しました";
-  // カテゴリ一覧を再取得する。
-  // 一覧取得に失敗した場合はfetchCategoryList()内でエラーを処理する。
-  await fetchCategoryList();
+    // ========================
+    // 登録成功後の処理
+    // ========================
+    // 登録成功後にフォームを初期化する。
+    categoryRegisterFormRef.value?.handleRegisterSuccess();
+    // 登録成功メッセージを表示する。
+    registerSuccessMessage.value = "登録しました";
+    // カテゴリ一覧を再取得する。
+    // 一覧取得に失敗した場合はfetchCategoryList()内でエラーを処理する。
+    await fetchCategoryList();
+  });
 };
 
 // 編集モーダルを開く
 const openEditModal = (category) => {
+  // 更新・削除処理中は編集モーダルを開かない。
+  if (isEditSubmitting.value) {
+    return;
+  }
   editingCategory.value = {
     ...category,
   };
-
   isEditModalOpen.value = true;
 };
 
@@ -108,66 +120,60 @@ const closeEditModal = () => {
 
 // カテゴリ更新
 const updateCategory = async (updatedCategory) => {
-  // メッセージを初期化する。
-  editErrorMessage.value = "";
-  editSuccessMessage.value = "";
+  await executeEdit(async () => {
+    // メッセージを初期化する。
+    editErrorMessage.value = "";
+    editSuccessMessage.value = "";
 
-  try {
-    // カテゴリ更新API
-    await updateCategoryApi(updatedCategory.id, {
-      name: updatedCategory.name,
-      displayOrder: updatedCategory.displayOrder,
-    });
-
-    // 更新成功後に編集モーダルを閉じる。
-    closeEditModal();
-
-    // 更新成功メッセージを表示する。
-    editSuccessMessage.value = "更新しました";
-
-    // カテゴリ一覧を再取得する。
-    await fetchCategoryList();
-  } catch (error) {
-    console.error("カテゴリの更新に失敗しました。", error);
-
-    // カテゴリ名が重複している場合。
-    if (error.response?.status === 409) {
-      editErrorMessage.value = "同じ名前のカテゴリが既に登録されています。";
-    } else {
-      editErrorMessage.value = "カテゴリの更新に失敗しました。";
+    try {
+      // カテゴリ更新API
+      await updateCategoryApi(updatedCategory.id, {
+        name: updatedCategory.name,
+        displayOrder: updatedCategory.displayOrder,
+      });
+      // 更新成功後に編集モーダルを閉じる。
+      closeEditModal();
+      // 更新成功メッセージを表示する。
+      editSuccessMessage.value = "更新しました";
+      // カテゴリ一覧を再取得する。
+      await fetchCategoryList();
+    } catch (error) {
+      console.error("カテゴリの更新に失敗しました。", error);
+      // カテゴリ名が重複している場合。
+      if (error.response?.status === 409) {
+        editErrorMessage.value = "同じ名前のカテゴリが既に登録されています。";
+      } else {
+        editErrorMessage.value = "カテゴリの更新に失敗しました。";
+      }
     }
-  }
+  });
 };
 
 // カテゴリ論理削除
 const deleteCategory = async (categoryId) => {
-  // メッセージを初期化する。
-  editErrorMessage.value = "";
-  editSuccessMessage.value = "";
-
-  // カテゴリは最低1件残す。
-  if (categoryList.value.length <= 1) {
-    editErrorMessage.value = "カテゴリをすべて削除することはできません。";
-    return;
-  }
-
-  try {
-    // カテゴリ削除API
-    await deleteCategoryApi(categoryId);
-
-    // 削除成功後に編集モーダルを閉じる。
-    closeEditModal();
-
-    // 削除成功メッセージを表示する。
-    editSuccessMessage.value = "削除しました";
-
-    // カテゴリ一覧を再取得する。
-    await fetchCategoryList();
-  } catch (error) {
-    console.error("カテゴリの削除に失敗しました。", error);
-
-    editErrorMessage.value = "カテゴリの削除に失敗しました。";
-  }
+  await executeEdit(async () => {
+    // メッセージを初期化する。
+    editErrorMessage.value = "";
+    editSuccessMessage.value = "";
+    // カテゴリは最低1件残す。
+    if (categoryList.value.length <= 1) {
+      editErrorMessage.value = "カテゴリをすべて削除することはできません。";
+      return;
+    }
+    try {
+      // カテゴリ削除API
+      await deleteCategoryApi(categoryId);
+      // 削除成功後に編集モーダルを閉じる。
+      closeEditModal();
+      // 削除成功メッセージを表示する。
+      editSuccessMessage.value = "削除しました";
+      // カテゴリ一覧を再取得する。
+      await fetchCategoryList();
+    } catch (error) {
+      console.error("カテゴリの削除に失敗しました。", error);
+      editErrorMessage.value = "カテゴリの削除に失敗しました。";
+    }
+  });
 };
 
 onMounted(async () => {
@@ -223,6 +229,7 @@ onMounted(async () => {
     <!-- カテゴリ登録 -->
     <CategoriesCategoryRegisterForm
       ref="categoryRegisterFormRef"
+      :is-submitting="isRegisterSubmitting"
       @register="registerCategory"
     />
 
@@ -231,6 +238,7 @@ onMounted(async () => {
       :is-open="isEditModalOpen"
       :category="editingCategory"
       :max-display-order="categoryList.length"
+      :is-submitting="isEditSubmitting"
       @close="closeEditModal"
       @update="updateCategory"
       @delete="deleteCategory"

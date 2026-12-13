@@ -4,52 +4,58 @@
 // ========================
 
 import { createExpense } from "../../api/expenseApi";
-
+import { useSubmitGuard } from "~/composables/useSubmitGuard";
 // ========================
 // ② 状態
 // ========================
-
 // 変動費登録後にホーム画面へ再取得を通知するための状態。
 const expenseRefreshKey = useState("expenseRefreshKey", () => 0);
-
 // 現在の画面URLを取得する。
 const route = useRoute();
-
 // 支出登録モーダルの開閉状態。
 const isExpenseEntryModalOpen = ref(false);
-
 // 支出登録モーダルのコンポーネント参照。
 const expenseEntryModalRef = ref(null);
-
+// 変動費登録の二重送信防止。
+const { isSubmitting: isRegisterSubmitting, execute: executeRegister } =
+  useSubmitGuard();
+// 変動費登録エラーメッセージ。
+const registerErrorMessage = ref("");
 // ========================
 // ③ 関数
 // ========================
-
 // 支出登録モーダルを開く。
 const openExpenseEntryModal = () => {
+  // 登録処理中は支出登録モーダルを開かない。
+  if (isRegisterSubmitting.value) {
+    return;
+  }
+  // エラーメッセージを初期化する。
+  registerErrorMessage.value = "";
   isExpenseEntryModalOpen.value = true;
 };
-
 // 支出登録モーダルを閉じる。
 const closeExpenseEntryModal = () => {
   isExpenseEntryModalOpen.value = false;
 };
-
 // 変動費を登録する。
 const registerVariableExpense = async (expense) => {
-  try {
-    // 変動費登録APIを呼び出す。
-    await createExpense(expense);
-
-    // ホーム画面へ一覧・集計の再取得を通知する。
-    expenseRefreshKey.value++;
-
-    // モーダルは閉じず、
-    // フォームを初期化して登録完了メッセージを表示する。
-    expenseEntryModalRef.value?.handleRegisterSuccess();
-  } catch (error) {
-    console.error("変動費の登録に失敗しました。", error);
-  }
+  await executeRegister(async () => {
+    // エラーメッセージを初期化する。
+    registerErrorMessage.value = "";
+    try {
+      // 変動費登録APIを呼び出す。
+      await createExpense(expense);
+      // ホーム画面へ一覧・集計の再取得を通知する。
+      expenseRefreshKey.value++;
+      // モーダルは閉じず、フォームを初期化して登録完了メッセージを表示する。
+      expenseEntryModalRef.value?.handleRegisterSuccess();
+    } catch (error) {
+      console.error("変動費の登録に失敗しました。", error);
+      registerErrorMessage.value =
+        "変動費の登録に失敗しました。もう一度お試しください。";
+    }
+  });
 };
 </script>
 <template>
@@ -80,7 +86,7 @@ const registerVariableExpense = async (expense) => {
 
         <!-- 支出登録 -->
         <button
-          :disabled="route.path !== '/'"
+          :disabled="route.path !== '/' || isRegisterSubmitting"
           type="button"
           class="btn btn-link text-dark text-decoration-none d-flex flex-column align-items-center p-0"
           aria-label="支出登録"
@@ -119,6 +125,8 @@ const registerVariableExpense = async (expense) => {
   <HomeExpenseEntryModal
     ref="expenseEntryModalRef"
     :is-open="isExpenseEntryModalOpen"
+    :is-submitting="isRegisterSubmitting"
+    :api-error-message="registerErrorMessage"
     @close="closeExpenseEntryModal"
     @register="registerVariableExpense"
   />

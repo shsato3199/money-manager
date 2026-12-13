@@ -11,6 +11,7 @@ import {
   deleteFixedExpense as deleteFixedExpenseApi,
 } from "~/api/fixedExpenseApi";
 import { fetchPaymentMethods } from "~/api/paymentMethodApi";
+import { useSubmitGuard } from "~/composables/useSubmitGuard";
 
 // ========================
 // ② 状態
@@ -32,19 +33,21 @@ const registerSuccessMessage = ref("");
 const editErrorMessage = ref("");
 // 固定費設定更新・削除成功メッセージ。
 const editSuccessMessage = ref("");
-
 // 編集モーダル
 const isEditModalOpen = ref(false);
 const editingFixedExpense = ref(null);
-
 // DBから取得したカテゴリ一覧。
 const categoryList = ref([]);
 // カテゴリ一覧取得エラーメッセージ。
 const categoryListErrorMessage = ref("");
-
 // 支払元一覧。
 const paymentMethodList = ref([]);
-
+// 固定費登録の二重送信防止。
+const { isSubmitting: isRegisterSubmitting, execute: executeRegister } =
+  useSubmitGuard();
+// 固定費設定更新・削除の二重送信防止。
+const { isSubmitting: isEditSubmitting, execute: executeEdit } =
+  useSubmitGuard();
 // ========================
 // ③ API通信
 // ========================
@@ -106,48 +109,46 @@ const fetchPaymentMethodList = async () => {
 // ========================
 // 固定費を登録する。
 const registerFixedExpense = async (newFixedExpense) => {
-  // 登録結果メッセージを初期化する。
-  registerErrorMessage.value = "";
-  registerSuccessMessage.value = "";
-
-  try {
-    // 固定費登録API。
-    await createFixedExpense(newFixedExpense);
-  } catch (error) {
-    console.error("固定費登録に失敗しました。", error);
-
-    registerErrorMessage.value = "固定費の登録に失敗しました。";
-
-    // エラーメッセージが見えるように画面上部へ移動する。
+  await executeRegister(async () => {
+    // 登録結果メッセージを初期化する。
+    registerErrorMessage.value = "";
+    registerSuccessMessage.value = "";
+    try {
+      // 固定費登録API。
+      await createFixedExpense(newFixedExpense);
+    } catch (error) {
+      console.error("固定費登録に失敗しました。", error);
+      registerErrorMessage.value = "固定費の登録に失敗しました。";
+      // エラーメッセージが見えるように画面上部へ移動する。
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
+      return;
+    }
+    // API登録成功後にのみ入力欄を初期化する。
+    fixedExpenseRegisterFormRef.value?.resetForm();
+    // 登録成功メッセージを表示する。
+    registerSuccessMessage.value = "登録しました";
+    // 登録済み固定費のアコーディオンを閉じる。
+    fixedExpenseSettingTableRef.value?.closeAccordion();
+    // 固定費設定一覧を再取得する。
+    await fetchFixedExpenseSettingList();
+    // 登録完了後、画面上部へスクロールする。
     window.scrollTo({
       top: 0,
       behavior: "smooth",
     });
-
-    return;
-  }
-
-  // API登録成功後にのみ入力欄を初期化する。
-  fixedExpenseRegisterFormRef.value?.resetForm();
-
-  // 登録成功メッセージを表示する。
-  registerSuccessMessage.value = "登録しました";
-
-  // 登録済み固定費のアコーディオンを閉じる。
-  fixedExpenseSettingTableRef.value?.closeAccordion();
-
-  // 固定費設定一覧を再取得する。
-  await fetchFixedExpenseSettingList();
-
-  // 登録完了後、画面上部へスクロールする。
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth",
   });
 };
 
 // 編集モーダルを開く。
 const openEditModal = (fixedExpense) => {
+  // 更新・削除処理中は編集モーダルを開かない。
+  if (isEditSubmitting.value) {
+    return;
+  }
+
   // 更新・削除結果メッセージを初期化する。
   editErrorMessage.value = "";
   editSuccessMessage.value = "";
@@ -169,58 +170,62 @@ const closeEditModal = () => {
 
 // 固定費設定を更新する。
 const updateFixedExpense = async (updatedFixedExpense) => {
-  // 更新結果メッセージを初期化する。
-  editErrorMessage.value = "";
-  editSuccessMessage.value = "";
+  await executeEdit(async () => {
+    // 更新結果メッセージを初期化する。
+    editErrorMessage.value = "";
+    editSuccessMessage.value = "";
 
-  // IDを除いたデータをAPIへ送信する。
-  const { id, ...requestBody } = updatedFixedExpense;
+    // IDを除いたデータをAPIへ送信する。
+    const { id, ...requestBody } = updatedFixedExpense;
 
-  try {
-    // 固定費設定更新APIを呼び出す。
-    await updateFixedExpenseApi(id, requestBody);
-  } catch (error) {
-    console.error("固定費設定の更新に失敗しました。", error);
+    try {
+      // 固定費設定更新APIを呼び出す。
+      await updateFixedExpenseApi(id, requestBody);
+    } catch (error) {
+      console.error("固定費設定の更新に失敗しました。", error);
 
-    editErrorMessage.value =
-      "固定費設定の更新に失敗しました。入力内容をご確認ください。";
-    return;
-  }
+      editErrorMessage.value =
+        "固定費設定の更新に失敗しました。入力内容をご確認ください。";
+      return;
+    }
 
-  // 編集モーダルを閉じる。
-  closeEditModal();
+    // 編集モーダルを閉じる。
+    closeEditModal();
 
-  // 更新成功メッセージを表示する。
-  editSuccessMessage.value = "固定費設定を更新しました。";
+    // 更新成功メッセージを表示する。
+    editSuccessMessage.value = "固定費設定を更新しました。";
 
-  // 更新後の固定費設定一覧を再取得する。
-  await fetchFixedExpenseSettingList();
+    // 更新後の固定費設定一覧を再取得する。
+    await fetchFixedExpenseSettingList();
+  });
 };
 
 // 固定費設定を論理削除する。
 const deleteFixedExpense = async (fixedExpenseId) => {
-  // 削除結果メッセージを初期化する。
-  editErrorMessage.value = "";
-  editSuccessMessage.value = "";
+  await executeEdit(async () => {
+    // 削除結果メッセージを初期化する。
+    editErrorMessage.value = "";
+    editSuccessMessage.value = "";
 
-  try {
-    // 固定費設定削除APIを呼び出す。
-    await deleteFixedExpenseApi(fixedExpenseId);
-  } catch (error) {
-    console.error("固定費設定の削除に失敗しました。", error);
+    try {
+      // 固定費設定削除APIを呼び出す。
+      await deleteFixedExpenseApi(fixedExpenseId);
+    } catch (error) {
+      console.error("固定費設定の削除に失敗しました。", error);
 
-    editErrorMessage.value = "固定費設定の削除に失敗しました。";
-    return;
-  }
+      editErrorMessage.value = "固定費設定の削除に失敗しました。";
+      return;
+    }
 
-  // 編集モーダルを閉じる。
-  closeEditModal();
+    // 編集モーダルを閉じる。
+    closeEditModal();
 
-  // 削除成功メッセージを表示する。
-  editSuccessMessage.value = "固定費設定を削除しました。";
+    // 削除成功メッセージを表示する。
+    editSuccessMessage.value = "固定費設定を削除しました。";
 
-  // 削除後の固定費設定一覧を再取得する。
-  await fetchFixedExpenseSettingList();
+    // 削除後の固定費設定一覧を再取得する。
+    await fetchFixedExpenseSettingList();
+  });
 };
 // ========================
 // ⑤ ライフサイクル
@@ -292,6 +297,7 @@ onMounted(async () => {
       ref="fixedExpenseRegisterFormRef"
       :category-list="categoryList"
       :payment-method-list="paymentMethodList"
+      :is-submitting="isRegisterSubmitting"
       @register="registerFixedExpense"
     />
     <!-- 編集モーダル -->
@@ -301,6 +307,7 @@ onMounted(async () => {
       :category-list="categoryList"
       :payment-method-list="paymentMethodList"
       :api-error-message="editErrorMessage"
+      :is-submitting="isEditSubmitting"
       @close="closeEditModal"
       @update="updateFixedExpense"
       @delete="deleteFixedExpense"
