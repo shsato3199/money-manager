@@ -1,7 +1,15 @@
 <script setup>
+import { getApiBaseUrl } from "../api/apiConfig";
+
 definePageMeta({
   layout: "login",
 });
+// Googleログインボタン押下時の処理。
+const onClickGoogleLogin = () => {
+  const apiBaseUrl = getApiBaseUrl();
+  // Google認証開始URLへ遷移
+  window.location.assign(`${apiBaseUrl}/oauth2/authorization/google`);
+};
 </script>
 
 <template>
@@ -26,7 +34,7 @@ definePageMeta({
         <button
           type="button"
           class="btn btn-outline-dark w-100 py-3 fw-semibold"
-          @click="navigateTo('/')"
+          @click="onClickGoogleLogin"
         >
           Googleでログイン
         </button>

@@ -1,4 +1,6 @@
 export default defineNuxtConfig({
+  // SSRを無効化
+  ssr: false,
   app: {
     head: {
       link: [

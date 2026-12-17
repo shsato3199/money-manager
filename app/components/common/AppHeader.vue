@@ -1,3 +1,36 @@
+<script setup>
+// ========================
+// ① 状態
+// ========================
+
+// ログインユーザー情報を管理するStore。
+const authStore = useAuthStore();
+// プロフィール画像の初期画像。
+const defaultPictureUrl = "/img/placeholder-user-icon.png";
+
+// ========================
+// ② computed
+// ========================
+
+// ログインユーザーの表示名。
+const displayName = computed(() => {
+  return authStore.user?.displayName || "";
+});
+// ログインユーザーのプロフィール画像URL。
+const pictureUrl = computed(() => {
+  return authStore.user?.pictureUrl || defaultPictureUrl;
+});
+// ========================
+// ③ 関数
+// ========================
+// プロフィール画像の読み込みに失敗した場合は初期画像を表示する。
+const onPictureError = (event) => {
+  const image = event.currentTarget;
+  if (image.getAttribute("src") !== defaultPictureUrl) {
+    image.src = defaultPictureUrl;
+  }
+};
+</script>
 <template>
   <header class="bg-white border-bottom sticky-top">
     <div class="container-fluid py-2">
@@ -25,13 +58,22 @@
           class="col-auto d-flex justify-content-end align-items-center gap-2 flex-shrink-0"
         >
           <img
-            src="/img/placeholder-user-icon.png"
-            alt="ユーザーアイコン"
+            :src="pictureUrl"
+            :alt="`${displayName}のユーザーアイコン`"
             width="28"
             height="28"
             class="rounded-circle object-fit-cover flex-shrink-0"
+            referrerpolicy="no-referrer"
+            @error="onPictureError"
           />
-
+          <!-- ログインユーザー名 -->
+          <span
+            v-if="authStore.isLoggedIn"
+            class="small fw-semibold text-truncate"
+            style="max-width: 100px"
+          >
+            {{ displayName }}
+          </span>
           <button
             type="button"
             class="btn btn-link text-dark text-decoration-none p-0 border-0"
