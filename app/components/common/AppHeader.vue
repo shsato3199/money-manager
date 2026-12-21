@@ -1,4 +1,5 @@
 <script setup>
+import { useSubmitGuard } from "~/composables/useSubmitGuard";
 // ========================
 // ① 状態
 // ========================
@@ -7,7 +8,11 @@
 const authStore = useAuthStore();
 // プロフィール画像の初期画像。
 const defaultPictureUrl = "/img/placeholder-user-icon.png";
-
+// ログアウトの二重送信防止。
+const { isSubmitting: isLogoutSubmitting, execute: executeLogout } =
+  useSubmitGuard();
+// ログアウトエラーメッセージ。
+const logoutErrorMessage = ref("");
 // ========================
 // ② computed
 // ========================
@@ -29,6 +34,24 @@ const onPictureError = (event) => {
   if (image.getAttribute("src") !== defaultPictureUrl) {
     image.src = defaultPictureUrl;
   }
+};
+// ログアウトボタン押下時の処理。
+const onClickLogout = async () => {
+  await executeLogout(async () => {
+    // エラーメッセージを初期化する。
+    logoutErrorMessage.value = "";
+    try {
+      // 家計簿アプリからログアウトする。
+      await authStore.logout();
+    } catch (error) {
+      console.error("ログアウトに失敗しました。", error);
+      logoutErrorMessage.value =
+        "ログアウトに失敗しました。もう一度お試しください。";
+      return;
+    }
+    // ログアウト成功後、ログイン画面へ遷移する。
+    await navigateTo("/login", { replace: true });
+  });
 };
 </script>
 <template>
@@ -79,11 +102,20 @@ const onPictureError = (event) => {
             class="btn btn-link text-dark text-decoration-none p-0 border-0"
             aria-label="ログアウト"
             title="ログアウト"
-            @click="navigateTo('/login')"
+            :disabled="isLogoutSubmitting"
+            @click="onClickLogout"
           >
             <i class="bi bi-box-arrow-right fs-4"></i>
           </button>
         </div>
+      </div>
+      <!-- ログアウトエラーメッセージ -->
+      <div
+        v-if="logoutErrorMessage"
+        class="alert alert-danger mt-2 mb-0"
+        role="alert"
+      >
+        {{ logoutErrorMessage }}
       </div>
     </div>
   </header>

@@ -1,4 +1,4 @@
-import { fetchCurrentUser } from "../api/authApi";
+import { fetchCurrentUser, logout as logoutApi } from "../api/authApi";
 
 // ログインユーザー情報を管理するStore
 export const useAuthStore = defineStore("auth", () => {
@@ -55,7 +55,15 @@ export const useAuthStore = defineStore("auth", () => {
       throw error;
     }
   };
-
+  // 家計簿アプリからログアウトする。
+  const logout = async () => {
+    // ログアウトAPIを実行する。
+    await logoutApi();
+    // API正常終了後、ログインユーザー情報をクリアする。
+    clearUser();
+    // 認証状態の確認が完了していることを設定する。
+    isAuthChecked.value = true;
+  };
   return {
     user,
     isAuthChecked,
@@ -63,5 +71,6 @@ export const useAuthStore = defineStore("auth", () => {
     setUser,
     clearUser,
     checkAuth,
+    logout
   };
 });
