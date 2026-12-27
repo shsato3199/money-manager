@@ -4,10 +4,30 @@ import { getApiBaseUrl } from "../api/apiConfig";
 definePageMeta({
   layout: "login",
 });
+
+// 現在の画面URLを取得する。
+const route = useRoute();
+
+// ログインエラーメッセージ。
+const loginErrorMessage = computed(() => {
+  // アプリの利用が許可されていない場合。
+  if (route.query.error === "access_not_allowed") {
+    return "このアカウントはアプリの利用が許可されていません。";
+  }
+
+  // その他のログインエラーの場合。
+  if (route.query.error === "login_failed") {
+    return "ログインに失敗しました。再度お試しください。";
+  }
+
+  return "";
+});
+
 // Googleログインボタン押下時の処理。
 const onClickGoogleLogin = () => {
   const apiBaseUrl = getApiBaseUrl();
-  // Google認証開始URLへ遷移
+
+  // Google認証開始URLへ遷移する。
   window.location.assign(`${apiBaseUrl}/oauth2/authorization/google`);
 };
 </script>
@@ -38,6 +58,14 @@ const onClickGoogleLogin = () => {
         >
           Googleでログイン
         </button>
+        <!-- ログインエラーメッセージ -->
+        <p
+          v-if="loginErrorMessage"
+          class="text-danger small mt-3 mb-0"
+          role="alert"
+        >
+          {{ loginErrorMessage }}
+        </p>
         <p class="small text-secondary mt-4 mb-0">
           初回ログイン時はアカウントを自動で作成します。
         </p>
