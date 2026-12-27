@@ -40,6 +40,13 @@ const { isSubmitting: isEditSubmitting, execute: executeEdit } =
 // ========================
 // ③ 関数
 // ========================
+// 登録・更新・削除結果のメッセージを初期化する。
+const clearResultMessages = () => {
+  registerErrorMessage.value = "";
+  registerSuccessMessage.value = "";
+  editErrorMessage.value = "";
+  editSuccessMessage.value = "";
+};
 
 // 表示順で並び替える
 const sortCategoryList = () => {
@@ -65,9 +72,8 @@ const fetchCategoryList = async () => {
 // カテゴリ登録
 const registerCategory = async (newCategory) => {
   await executeRegister(async () => {
-    // 登録結果のメッセージを初期化する。
-    registerErrorMessage.value = "";
-    registerSuccessMessage.value = "";
+    // メッセージを初期化する。
+    clearResultMessages();
 
     // ========================
     // カテゴリ登録
@@ -122,8 +128,7 @@ const closeEditModal = () => {
 const updateCategory = async (updatedCategory) => {
   await executeEdit(async () => {
     // メッセージを初期化する。
-    editErrorMessage.value = "";
-    editSuccessMessage.value = "";
+    clearResultMessages();
 
     try {
       // カテゴリ更新API
@@ -153,8 +158,8 @@ const updateCategory = async (updatedCategory) => {
 const deleteCategory = async (categoryId) => {
   await executeEdit(async () => {
     // メッセージを初期化する。
-    editErrorMessage.value = "";
-    editSuccessMessage.value = "";
+    clearResultMessages();
+
     // カテゴリは最低1件残す。
     if (categoryList.value.length <= 1) {
       editErrorMessage.value = "カテゴリをすべて削除することはできません。";
@@ -191,33 +196,25 @@ onMounted(async () => {
         支出登録時に使用するカテゴリを管理します。
       </p>
     </div>
-    <!-- カテゴリ一覧取得エラー -->
+    <!-- 一覧取得エラーメッセージ -->
     <div v-if="listErrorMessage" class="alert alert-danger" role="alert">
       {{ listErrorMessage }}
     </div>
-
-    <!-- カテゴリ登録エラー -->
-    <div v-if="registerErrorMessage" class="alert alert-danger" role="alert">
-      {{ registerErrorMessage }}
-    </div>
-
-    <!-- カテゴリ登録成功 -->
+    <!-- 登録・更新・削除エラーメッセージ -->
     <div
-      v-if="registerSuccessMessage"
+      v-if="registerErrorMessage || editErrorMessage"
+      class="alert alert-danger"
+      role="alert"
+    >
+      {{ registerErrorMessage || editErrorMessage }}
+    </div>
+    <!-- 登録・更新・削除成功メッセージ -->
+    <div
+      v-if="registerSuccessMessage || editSuccessMessage"
       class="alert alert-success"
       role="status"
     >
-      {{ registerSuccessMessage }}
-    </div>
-
-    <!-- 編集・削除エラーメッセージ -->
-    <div v-if="editErrorMessage" class="alert alert-danger" role="alert">
-      {{ editErrorMessage }}
-    </div>
-
-    <!-- 編集・削除成功メッセージ -->
-    <div v-if="editSuccessMessage" class="alert alert-success" role="status">
-      {{ editSuccessMessage }}
+      {{ registerSuccessMessage || editSuccessMessage }}
     </div>
 
     <!-- 登録済みカテゴリ -->

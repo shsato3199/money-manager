@@ -33,6 +33,8 @@ const registerSuccessMessage = ref("");
 const editErrorMessage = ref("");
 // 固定費設定更新・削除成功メッセージ。
 const editSuccessMessage = ref("");
+// 支払元一覧取得エラーメッセージ。
+const paymentMethodListErrorMessage = ref("");
 // 編集モーダル
 const isEditModalOpen = ref(false);
 const editingFixedExpense = ref(null);
@@ -94,6 +96,8 @@ const fetchCategoryList = async () => {
 
 // 支払元一覧取得。
 const fetchPaymentMethodList = async () => {
+  // 一覧取得エラーメッセージを初期化する。
+  paymentMethodListErrorMessage.value = "";
   try {
     // 支払元一覧取得API。
     paymentMethodList.value = await fetchPaymentMethods();
@@ -101,18 +105,28 @@ const fetchPaymentMethodList = async () => {
     console.error("支払元一覧の取得に失敗しました。", error);
 
     paymentMethodList.value = [];
+    paymentMethodListErrorMessage.value =
+      "支払元一覧の取得に失敗しました。再読み込みしてください。";
   }
 };
 
 // ========================
 // ④ 関数
 // ========================
+
+// 登録・更新・削除結果のメッセージを初期化する。
+const clearResultMessages = () => {
+  registerErrorMessage.value = "";
+  registerSuccessMessage.value = "";
+  editErrorMessage.value = "";
+  editSuccessMessage.value = "";
+};
+
 // 固定費を登録する。
 const registerFixedExpense = async (newFixedExpense) => {
   await executeRegister(async () => {
-    // 登録結果メッセージを初期化する。
-    registerErrorMessage.value = "";
-    registerSuccessMessage.value = "";
+    // メッセージを初期化する。
+    clearResultMessages();
     try {
       // 固定費登録API。
       await createFixedExpense(newFixedExpense);
@@ -148,7 +162,6 @@ const openEditModal = (fixedExpense) => {
   if (isEditSubmitting.value) {
     return;
   }
-
   // 更新・削除結果メッセージを初期化する。
   editErrorMessage.value = "";
   editSuccessMessage.value = "";
@@ -156,7 +169,6 @@ const openEditModal = (fixedExpense) => {
   editingFixedExpense.value = {
     ...fixedExpense,
   };
-
   isEditModalOpen.value = true;
 };
 
@@ -171,30 +183,23 @@ const closeEditModal = () => {
 // 固定費設定を更新する。
 const updateFixedExpense = async (updatedFixedExpense) => {
   await executeEdit(async () => {
-    // 更新結果メッセージを初期化する。
-    editErrorMessage.value = "";
-    editSuccessMessage.value = "";
-
+    // メッセージを初期化する。
+    clearResultMessages();
     // IDを除いたデータをAPIへ送信する。
     const { id, ...requestBody } = updatedFixedExpense;
-
     try {
       // 固定費設定更新APIを呼び出す。
       await updateFixedExpenseApi(id, requestBody);
     } catch (error) {
       console.error("固定費設定の更新に失敗しました。", error);
-
       editErrorMessage.value =
         "固定費設定の更新に失敗しました。入力内容をご確認ください。";
       return;
     }
-
     // 編集モーダルを閉じる。
     closeEditModal();
-
     // 更新成功メッセージを表示する。
-    editSuccessMessage.value = "固定費設定を更新しました。";
-
+    editSuccessMessage.value = "更新しました";
     // 更新後の固定費設定一覧を再取得する。
     await fetchFixedExpenseSettingList();
   });
@@ -203,10 +208,8 @@ const updateFixedExpense = async (updatedFixedExpense) => {
 // 固定費設定を論理削除する。
 const deleteFixedExpense = async (fixedExpenseId) => {
   await executeEdit(async () => {
-    // 削除結果メッセージを初期化する。
-    editErrorMessage.value = "";
-    editSuccessMessage.value = "";
-
+    // メッセージを初期化する。
+    clearResultMessages();
     try {
       // 固定費設定削除APIを呼び出す。
       await deleteFixedExpenseApi(fixedExpenseId);
@@ -216,13 +219,10 @@ const deleteFixedExpense = async (fixedExpenseId) => {
       editErrorMessage.value = "固定費設定の削除に失敗しました。";
       return;
     }
-
     // 編集モーダルを閉じる。
     closeEditModal();
-
     // 削除成功メッセージを表示する。
-    editSuccessMessage.value = "固定費設定を削除しました。";
-
+    editSuccessMessage.value = "削除しました";
     // 削除後の固定費設定一覧を再取得する。
     await fetchFixedExpenseSettingList();
   });
@@ -243,47 +243,12 @@ onMounted(async () => {
 
 <template>
   <main class="container py-4 pb-5 mb-5">
-    <!-- 固定費登録成功メッセージ -->
-    <div
-      v-if="registerSuccessMessage"
-      class="alert alert-success mt-3"
-      role="alert"
-    >
-      {{ registerSuccessMessage }}
-    </div>
-    <!-- 固定費登録エラーメッセージ -->
-    <div
-      v-if="registerErrorMessage"
-      class="alert alert-danger mt-3"
-      role="alert"
-    >
-      {{ registerErrorMessage }}
-    </div>
-    <!-- 固定費設定更新・削除成功メッセージ -->
-    <div
-      v-if="editSuccessMessage"
-      class="alert alert-success mt-3"
-      role="alert"
-    >
-      {{ editSuccessMessage }}
-    </div>
-
     <!-- 画面タイトル -->
     <div class="mb-4">
       <h1 class="h4 mb-1">固定費設定</h1>
 
       <p class="text-body-secondary mb-0">毎月発生する固定費を管理します。</p>
     </div>
-    <!-- 固定費終了時の注意書き -->
-    <div class="alert alert-info mb-1" role="alert">
-      固定費が発生しなくなった場合は、編集画面から終了年月を登録してください。
-    </div>
-    <!-- 固定費一覧 -->
-    <FixedExpensesFixedExpenseSettingTable
-      ref="fixedExpenseSettingTableRef"
-      :fixed-expense-list="fixedExpenseList"
-      @edit="openEditModal"
-    />
     <!-- 固定費設定一覧取得エラー -->
     <div
       v-if="fixedExpenseListErrorMessage"
@@ -292,6 +257,45 @@ onMounted(async () => {
     >
       {{ fixedExpenseListErrorMessage }}
     </div>
+    <!-- カテゴリ一覧取得エラー -->
+    <div
+      v-if="categoryListErrorMessage"
+      class="alert alert-danger"
+      role="alert"
+    >
+      {{ categoryListErrorMessage }}
+    </div>
+    <!-- 支払元一覧取得エラー -->
+    <div
+      v-if="paymentMethodListErrorMessage"
+      class="alert alert-danger"
+      role="alert"
+    >
+      {{ paymentMethodListErrorMessage }}
+    </div>
+    <!-- 固定費登録エラーメッセージ -->
+    <div v-if="registerErrorMessage" class="alert alert-danger" role="alert">
+      {{ registerErrorMessage }}
+    </div>
+    <!-- 登録・更新・削除成功メッセージ -->
+    <div
+      v-if="registerSuccessMessage || editSuccessMessage"
+      class="alert alert-success"
+      role="status"
+    >
+      {{ registerSuccessMessage || editSuccessMessage }}
+    </div>
+    <!-- 固定費終了時の注意書き -->
+    <div class="alert alert-info mb-1" role="alert">
+      固定費が発生しなくなった場合は、編集画面から終了年月を登録してください。
+    </div>
+
+    <!-- 固定費一覧 -->
+    <FixedExpensesFixedExpenseSettingTable
+      ref="fixedExpenseSettingTableRef"
+      :fixed-expense-list="fixedExpenseList"
+      @edit="openEditModal"
+    />
     <!-- 固定費新規登録 -->
     <FixedExpensesFixedExpenseRegisterForm
       ref="fixedExpenseRegisterFormRef"

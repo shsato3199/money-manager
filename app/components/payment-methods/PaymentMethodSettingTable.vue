@@ -77,9 +77,9 @@ const requestEdit = (paymentMethod) => {
 
               <th>支払元名</th>
 
-              <th>種別</th>
+              <th class="text-nowrap">種別</th>
 
-              <th class="text-center">表示順</th>
+              <th class="text-center text-nowrap">表示順</th>
             </tr>
           </thead>
 
@@ -105,7 +105,7 @@ const requestEdit = (paymentMethod) => {
                 {{ paymentMethod.name }}
               </td>
 
-              <td>
+              <td class="text-nowrap">
                 {{ getPaymentTypeLabel(paymentMethod.paymentType) }}
               </td>
 

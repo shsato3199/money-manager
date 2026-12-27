@@ -92,9 +92,9 @@ const registerPaymentMethod = async () => {
   }
 
   await executeRegister(async () => {
-    // 登録結果のメッセージを初期化する。
-    registerErrorMessage.value = "";
-    registerSuccessMessage.value = "";
+    // メッセージを初期化する。
+    clearResultMessages();
+
     try {
       // 支払元登録API。
       await createPaymentMethod({
@@ -132,6 +132,14 @@ const registerPaymentMethod = async () => {
 // ========================
 // ④ 関数
 // ========================
+
+// 登録・更新・削除結果のメッセージを初期化する。
+const clearResultMessages = () => {
+  registerErrorMessage.value = "";
+  registerSuccessMessage.value = "";
+  editErrorMessage.value = "";
+  editSuccessMessage.value = "";
+};
 
 // 新規登録入力チェック
 const validateRegister = () => {
@@ -181,8 +189,7 @@ const closeEditModal = () => {
 const updatePaymentMethod = async (updatedPaymentMethod) => {
   await executeEdit(async () => {
     // メッセージを初期化する。
-    editErrorMessage.value = "";
-    editSuccessMessage.value = "";
+    clearResultMessages();
     try {
       // 支払元更新API。
       await updatePaymentMethodApi(updatedPaymentMethod.id, {
@@ -211,8 +218,7 @@ const updatePaymentMethod = async (updatedPaymentMethod) => {
 const deletePaymentMethod = async (paymentMethodId) => {
   await executeEdit(async () => {
     // メッセージを初期化する。
-    editErrorMessage.value = "";
-    editSuccessMessage.value = "";
+    clearResultMessages();
     // 支払元は最低1件残す。
     if (paymentMethodList.value.length <= 1) {
       editErrorMessage.value = "支払元をすべて削除することはできません。";
@@ -254,25 +260,24 @@ onMounted(async () => {
     </div>
 
     <!-- 一覧取得エラーメッセージ -->
-    <div v-if="listErrorMessage" class="alert alert-danger">
+    <div v-if="listErrorMessage" class="alert alert-danger" role="alert">
       {{ listErrorMessage }}
     </div>
-    <!-- 登録エラーメッセージ -->
-    <div v-if="registerErrorMessage" class="alert alert-danger">
-      {{ registerErrorMessage }}
+    <!-- 登録・更新・削除エラーメッセージ -->
+    <div
+      v-if="registerErrorMessage || editErrorMessage"
+      class="alert alert-danger"
+      role="alert"
+    >
+      {{ registerErrorMessage || editErrorMessage }}
     </div>
-    <!-- 登録成功メッセージ -->
-    <div v-if="registerSuccessMessage" class="alert alert-success">
-      {{ registerSuccessMessage }}
-    </div>
-    <!-- 編集・削除エラーメッセージ -->
-    <div v-if="editErrorMessage" class="alert alert-danger" role="alert">
-      {{ editErrorMessage }}
-    </div>
-
-    <!-- 編集・削除成功メッセージ -->
-    <div v-if="editSuccessMessage" class="alert alert-success" role="status">
-      {{ editSuccessMessage }}
+    <!-- 登録・更新・削除成功メッセージ -->
+    <div
+      v-if="registerSuccessMessage || editSuccessMessage"
+      class="alert alert-success"
+      role="status"
+    >
+      {{ registerSuccessMessage || editSuccessMessage }}
     </div>
     <!-- 支払元一覧 -->
     <PaymentMethodsPaymentMethodSettingTable
