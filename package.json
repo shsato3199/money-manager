@@ -2,13 +2,13 @@
   "name": "money-manager",
   "type": "module",
   "private": true,
-  "scripts": {
-    "build": "nuxt build",
-    "dev": "nuxt dev",
-    "generate": "nuxt generate",
-    "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
-  },
+"scripts": {
+  "build": "nuxt build --dotenv .env.production",
+  "dev": "nuxt dev --dotenv .env.development",
+  "generate": "nuxt generate --dotenv .env.production",
+  "preview": "nuxt preview --dotenv .env.production",
+  "postinstall": "nuxt prepare --dotenv .env.development"
+},
   "dependencies": {
     "@pinia/nuxt": "~1.0.1",
     "bootstrap": "~5.3.8",

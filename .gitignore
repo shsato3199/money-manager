@@ -22,3 +22,7 @@ logs
 .env
 .env.*
 !.env.example
+
+# 環境別の公開設定ファイルはGit管理対象とする。
+!.env.development
+!.env.production
